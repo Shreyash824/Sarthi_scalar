@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#186a46">
+  <meta name="description" content="Sarthi helps you find nearby public transit and walkable routes by voice.">
+  <title>Sarthi — Voice Transit Companion</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">VOICE PUBLIC-TRANSIT COMPANION</p>
+        <h1>सारथी <span>Sarthi</span></h1>
+        <p class="tagline">Nearby transit, clearer walks.</p>
+      </div>
+      <button id="speak" class="listen" type="button" aria-label="Ask Sarthi">
+        <span aria-hidden="true">🎙️</span><span id="speakLabel">Ask for nearby transit</span>
+      </button>
+    </header>
+
+    <section class="controls" aria-label="Search settings">
+      <div class="language-control">
+        <label for="language">Response language</label>
+        <select id="language">
+          <option value="en-IN">English</option>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="mr-IN">मराठी</option>
+          <option value="bn-IN">বাংলা</option>
+          <option value="ta-IN">தமிழ்</option>
+          <option value="te-IN">తెలుగు</option>
+        </select>
+      </div>
+      <button id="locate" class="primary" type="button">📍 Find transit within 500 metres</button>
+    </section>
+
+    <p class="privacy-note">Your location is used to search nearby and is not saved by Sarthi.</p>
+    <section class="status" id="status" aria-live="polite" role="status">Allow location access, then find nearby transit.</section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Nearby transit</h2>
+        <p class="section-hint">Bus · Metro · Railway · Public vehicles</p>
+        <div id="places" class="places"><p>Waiting for location.</p></div>
+      </article>
+      <article class="panel map-panel">
+        <h2>Walkable streets and rush-hour guidance</h2>
+        <p class="section-hint">Select a stop to see a pedestrian route.</p>
+        <div id="map" aria-label="Map showing your location and nearby transit"></div>
+        <div id="routeAdvice" aria-live="polite"></div>
+      </article>
+    </section>
+    <footer>
+      Map and transit information may be incomplete. Rush-hour guidance is an estimate, not live traffic or safety information.
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -6,40 +6,32 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="Sarthi", version="1.1.0")
-
+app = FastAPI(title="Sarthi", version="1.2.0")
 EARTH_RADIUS_METERS = 6_371_000
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-# The routing.openstreetmap.de foot profile is used for pedestrian routes.
 FOOT_ROUTING_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving"
-
 app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
 
 
 @app.get("/", include_in_schema=False)
 def index():
-    """Serve the actual Sarthi app at the Docker-published root URL."""
     return FileResponse("frontend/index.html")
 
 
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Return the straight-line distance between two WGS84 positions in metres."""
     lat1, lon1, lat2, lon2 = map(math.radians, (lat1, lon1, lat2, lon2))
-    dlat = lat2 - lat1
-    dlon = lon2 - lon1
+    dlat, dlon = lat2 - lat1, lon2 - lon1
     a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
     return EARTH_RADIUS_METERS * 2 * math.asin(math.sqrt(a))
 
 
 def bounding_box(lat: float, lon: float, radius: int) -> tuple[float, float, float, float]:
-    """Approximate a radius-sized search box; results are later radius-filtered."""
-    latitude_delta = radius / 111_320
-    longitude_delta = radius / (111_320 * max(math.cos(math.radians(lat)), 0.01))
-    return lat - latitude_delta, lon - longitude_delta, lat + latitude_delta, lon + longitude_delta
+    lat_delta = radius / 111_320
+    lon_delta = radius / (111_320 * max(math.cos(math.radians(lat)), 0.01))
+    return lat - lat_delta, lon - lon_delta, lat + lat_delta, lon + lon_delta
 
 
 def transit_category(tags: dict) -> str:
-    """Map common OpenStreetMap tags to human-readable transit categories."""
     if tags.get("railway") == "station":
         return "Railway station"
     if tags.get("station") in {"subway", "light_rail"} or tags.get("railway") == "subway_entrance":
@@ -56,7 +48,6 @@ def transit_category(tags: dict) -> str:
 
 
 def overpass_query(south: float, west: float, north: float, east: float) -> str:
-    """Build a bounded query for transit locations and pedestrian ways."""
     return f"""
     [out:json][timeout:20];
     (
@@ -74,7 +65,6 @@ def overpass_query(south: float, west: float, north: float, east: float) -> str:
 
 @app.get("/api/health")
 def health():
-    """Small readiness endpoint; the app has no required secrets or external setup."""
     return {"status": "ok", "app": "Sarthi"}
 
 
@@ -84,20 +74,23 @@ async def nearby(
     lon: float = Query(..., ge=-180, le=180),
     radius: int = Query(500, ge=100, le=5000),
 ):
-    """Find mapped transport facilities within the requested radius."""
+    """Lookup transit data around the exact fresh client-provided GPS coordinate."""
     south, west, north, east = bounding_box(lat, lon, radius)
-    query = overpass_query(south, west, north, east)
     try:
-        async with httpx.AsyncClient(timeout=25) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10)) as client:
             response = await client.post(
                 OVERPASS_URL,
-                data={"data": query},
-                headers={"User-Agent": "SarthiTransit/1.1 (open-source companion app)"},
+                data={"data": overpass_query(south, west, north, east)},
+                headers={"User-Agent": "SarthiTransit/1.2 (open-source companion app)"},
             )
             response.raise_for_status()
             payload = response.json()
+    except httpx.TimeoutException as error:
+        raise HTTPException(status_code=504, detail="OpenStreetMap lookup timed out; retry in a few seconds.") from error
+    except httpx.HTTPStatusError as error:
+        raise HTTPException(status_code=502, detail=f"OpenStreetMap lookup returned HTTP {error.response.status_code}; retry later.") from error
     except (httpx.HTTPError, ValueError) as error:
-        raise HTTPException(status_code=502, detail="Transit map data is temporarily unavailable") from error
+        raise HTTPException(status_code=502, detail="Could not connect to OpenStreetMap. Check internet access and retry.") from error
 
     places = []
     for element in payload.get("elements", []):
@@ -119,7 +112,6 @@ async def nearby(
             "longitude": place_lon,
             "schedule": "Live arrival times need a local transit feed and are not provided by OpenStreetMap.",
         })
-
     places.sort(key=lambda place: place["distanceMeters"])
     return {"latitude": lat, "longitude": lon, "radiusMeters": radius, "places": places[:40]}
 
@@ -131,23 +123,21 @@ async def walking_route(
     endLat: float = Query(..., ge=-90, le=90),
     endLon: float = Query(..., ge=-180, le=180),
 ):
-    """Request pedestrian directions and provide explicitly qualified traffic advice."""
     url = f"{FOOT_ROUTING_URL}/{startLon},{startLat};{endLon},{endLat}"
     try:
-        async with httpx.AsyncClient(timeout=25) as client:
-            response = await client.get(
-                url,
-                params={"overview": "full", "steps": "true", "geometries": "geojson"},
-                headers={"User-Agent": "SarthiTransit/1.1"},
-            )
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10)) as client:
+            response = await client.get(url, params={"overview": "full", "steps": "true", "geometries": "geojson"})
             response.raise_for_status()
             payload = response.json()
+    except httpx.TimeoutException as error:
+        raise HTTPException(status_code=504, detail="Walking route request timed out; retry shortly.") from error
+    except httpx.HTTPStatusError as error:
+        raise HTTPException(status_code=502, detail=f"Walking directions service returned HTTP {error.response.status_code}.") from error
     except (httpx.HTTPError, ValueError) as error:
-        raise HTTPException(status_code=502, detail="Walking route service is temporarily unavailable") from error
+        raise HTTPException(status_code=502, detail="Could not connect to walking directions service.") from error
 
     if payload.get("code") != "Ok" or not payload.get("routes"):
-        raise HTTPException(status_code=404, detail="No walkable route was found")
-
+        raise HTTPException(status_code=404, detail="No walkable route was found for these coordinates.")
     selected = payload["routes"][0]
     instructions = []
     for leg in selected.get("legs", []):
@@ -158,10 +148,7 @@ async def walking_route(
                 "road": step.get("name") or "the path",
                 "distanceMeters": round(step.get("distance", 0)),
             })
-
-    # This is an estimate, not live traffic or pedestrian-safety data.
-    hour = datetime.now().hour
-    rush_hour_estimate = 7 <= hour <= 10 or 17 <= hour <= 21
+    rush = 7 <= datetime.now().hour <= 10 or 17 <= datetime.now().hour <= 21
     return {
         "distanceMeters": round(selected.get("distance", 0)),
         "durationMinutes": max(1, round(selected.get("duration", 0) / 60)),
@@ -170,7 +157,7 @@ async def walking_route(
         "streetAdvice": {
             "preferred": "Follow mapped footpaths and pedestrian streets where available.",
             "caution": "Use footpaths, cross at marked crossings, and avoid walking in vehicle lanes.",
-            "trafficStatus": "Possible rush-hour street activity" if rush_hour_estimate else "No rush-hour estimate currently",
+            "trafficStatus": "Possible rush-hour street activity" if rush else "No rush-hour estimate currently",
             "note": "Rush-hour status is based only on local clock time, not live congestion, crowd, lighting, or safety data.",
         },
     }

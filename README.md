@@ -1,38 +1,33 @@
-# Sarthi — Voice-based public-transit companion
+# Sarthi — Voice Transit Companion
 
-Sarthi opens a Dockerized web application that uses browser GPS to find mapped public-transit stops within a 500-metre radius and returns them by voice in a selected language.
+Sarthi is a voice-enabled web app that searches mapped bus, metro, railway and public-vehicle stops within 500 metres of your GPS location. Select a stop for pedestrian directions and street guidance.
 
-## Features
+## Run with one command
 
-- GPS location with a 500-metre search radius
-- Bus stops, bus stations, railway stations, metro stations and taxi locations
-- Voice input and text-to-speech output
-- English, Hindi, Marathi, Bengali, Tamil and Telugu interface support
-- Leaflet/OpenStreetMap map
-- OSRM walking route directions
-- Walkable pedestrian/residential street guidance
-- Time-based rush-hour caution for 07:00–10:00 and 17:00–21:00
-- Docker-only startup
-
-## Start with Docker
+Docker and Docker Compose are the only requirements. No API keys, `.env` file, frontend build step or host-side dependencies are needed.
 
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost:8000>. Allow location access when the browser asks.
+Open <http://localhost:8000>. The published port serves Sarthi's main screen. Grant browser location permission to search nearby. Stop the app with `docker compose down`.
 
-## Stop the application
+## Features
 
-```bash
-docker compose down
-``>
+- GPS search for transit locations inside a 500-metre radius
+- English, Hindi, Marathi, Bengali, Tamil and Telugu spoken responses
+- Browser voice input and speech synthesis where supported
+- Map, pedestrian route, distance and walking directions
+- Footpath and pedestrian street guidance
+- Rush-hour street-activity estimate with clear limitations
+- No secrets or required environment variables
 
-## APIs
+## Data notes
 
-- `GET /api/nearby?lat=LAT&lon=LON&radius=500`
-- `GET /api/route?startLat=LAT&startLon=LON&endLat=LAT&endLon=LON`
+Transit locations are queried from OpenStreetMap via Overpass. Pedestrian routing uses the public OpenStreetMap routing service. Live timetables are not included: schedules require an authoritative local GTFS or transit-operator feed. Rush-hour status is a clock-based estimate only; it is not live congestion, crowd, lighting or safety data. External map/data services require an internet connection and can occasionally be unavailable. The main screen still loads without them.
 
-## Data and limitations
+## API
 
-Nearby transit locations come from OpenStreetMap through the Overpass API. Walking directions come from OSRM. Real-time schedules require a GTFS or city-transit API for the target city. Rush-area warnings are estimates based on time of day, not live crowd or safety data.
+- `GET /api/health` — container readiness
+- `GET /api/nearby?lat=LAT&lon=LON&radius=500` — nearby map data
+- `GET /api/route?startLat=LAT&startLon=LON&endLat=LAT&endLon=LON` — pedestrian directions

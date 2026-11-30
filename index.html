@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#186a46">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="Sarthi shows your location, walkable roads, metro and train stations, and parking.">
+  <title>Sarthi — Walk, Metro, Parking</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">HACKATHON MAP COMPANION</p>
+        <h1>सारथी <span>Sarthi</span></h1>
+        <p class="tagline">Walkable roads, trains, and parking — by tap or voice.</p>
+      </div>
+      <button id="speak" class="listen" type="button" aria-label="Speak to Sarthi">
+        <span aria-hidden="true">🎙️</span><span id="speakLabel">Say “where is my location” or “walk”</span>
+      </button>
+    </header>
+
+    <section class="search-card" aria-label="Search a place">
+      <form id="searchForm" class="search-form">
+        <label class="sr-only" for="searchInput">Search any place</label>
+        <input id="searchInput" type="search" enterkeyhint="search" placeholder="Search any place — Pune station, Gateway of India…" autocomplete="off">
+        <button class="primary" type="submit">Search</button>
+      </form>
+      <div class="language-control">
+        <label for="language">Voice language</label>
+        <select id="language">
+          <option value="en-IN">English</option>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="mr-IN">मराठी</option>
+          <option value="bn-IN">বাংলা</option>
+          <option value="ta-IN">தமிழ்</option>
+          <option value="te-IN">తెలుగు</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="dashboard" aria-label="Map options">
+      <button id="modeWalk" class="dash-card" type="button">
+        <span class="dash-icon" aria-hidden="true">🚶</span>
+        <strong>Walkable roads</strong>
+        <span>One person · 500 m · red streets</span>
+      </button>
+      <button id="modeTrain" class="dash-card" type="button">
+        <span class="dash-icon" aria-hidden="true">🚆</span>
+        <strong>Train &amp; Metro</strong>
+        <span>Tap a train icon to identify it</span>
+      </button>
+      <button id="modePark" class="dash-card" type="button">
+        <span class="dash-icon" aria-hidden="true">🅿️</span>
+        <strong>Vehicle parking</strong>
+        <span>Parking points on the map</span>
+      </button>
+    </section>
+
+    <button id="locate" class="ghost" type="button">📍 Where is my location</button>
+    <p class="privacy-note">Location is used only to draw the map. Sarthi does not save it. Phone and laptop should be on the same Wi-Fi.</p>
+    <p id="phoneLink" class="phone-link" hidden></p>
+    <section class="status" id="status" aria-live="polite" role="status">Search a place, or allow location, then choose Walk, Train, or Parking.</section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2 id="listTitle">Places</h2>
+        <p class="section-hint" id="listHint">Results for the option you choose appear here.</p>
+        <div id="places" class="places"><p>Waiting for a search or your location.</p></div>
+      </article>
+      <article class="panel map-panel">
+        <h2>Map</h2>
+        <p class="section-hint" id="mapHint">The walking person marks the place. Red lines are roads you can walk.</p>
+        <div class="map-wrap">
+          <div id="map" aria-label="Map of your location, walkable roads, trains and parking"></div>
+          <div id="legend" class="legend">🚶 You &nbsp;·&nbsp; <span class="swatch"></span> walkable road</div>
+        </div>
+      </article>
+    </section>
+    <footer>
+      Streets, stations and parking come from OpenStreetMap and can be incomplete. Red lines show mapped roads a person can walk within 500 metres. This is not live traffic or a safety guarantee.
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
